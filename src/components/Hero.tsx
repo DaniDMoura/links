@@ -10,6 +10,7 @@ import {
   LinkedInLogoIcon,
 } from "@radix-ui/react-icons";
 import { LattesIcon } from "./LattesIcon";
+import { SocialIcon } from "./SocialIcon";
 import { staggerContainer, staggerItem } from "../lib/animations";
 
 const SOCIAL_LINKS = [
@@ -22,6 +23,11 @@ const SOCIAL_LINKS = [
     href: "https://www.instagram.com/danilosmoura_",
     label: "Instagram",
     icon: <InstagramLogoIcon width={18} height={18} className="text-current icon-appearance" />,
+  },
+  {
+    href: "https://x.com/danilosmoura_",
+    label: "X (Twitter)",
+    icon: <SocialIcon name="x" size={18} />,
   },
   {
     href: "https://lattes.cnpq.br/7340361294745560",
