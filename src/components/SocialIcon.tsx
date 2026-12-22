@@ -22,7 +22,13 @@ const iconPaths: Record<SocialIconName, ReactNode> = {
       <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
     </>
   ),
-  x: <path d="M5 4 19 20M19 4 5 20" />,
+  x: (
+    <path
+      d="M18.901 1.153h3.68l-8.04 9.19 9.46 12.504h-7.406l-5.8-7.584-6.634 7.584h-3.68l8.6-9.83L.0 1.153h7.594l5.242 6.932zm-1.29 19.49h2.039L6.486 3.243h-2.19z"
+      fill="currentColor"
+      stroke="none"
+    />
+  ),
   lattes: (
     <>
       <path d="M12 6.5c-2.1-1.8-5.6-2.1-8.5-1.2v12c3-1 6.4-.7 8.5 1.2 2.1-1.9 5.5-2.2 8.5-1.2v-12c-2.9-.9-6.4-.6-8.5 1.2Z" />

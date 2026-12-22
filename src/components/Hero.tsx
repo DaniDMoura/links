@@ -27,7 +27,7 @@ const SOCIAL_LINKS = [
   {
     href: "https://x.com/danilosmoura_",
     label: "X (Twitter)",
-    icon: <SocialIcon name="x" size={18} />,
+    icon: <SocialIcon name="x" size={15.25} />,
   },
   {
     href: "https://lattes.cnpq.br/7340361294745560",
