@@ -12,7 +12,9 @@ export const Header: FC = () => (
           danilomoura.dev.br
         </a>
       </nav>
-      <span className="whitespace-nowrap">Brasil</span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        Brasil <span aria-hidden="true">🇧🇷</span>
+      </span>
     </div>
   </header>
 );
