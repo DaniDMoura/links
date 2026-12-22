@@ -62,11 +62,12 @@ export const Hero: FC = () => {
       >
         {/* Foto */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-          <motion.div variants={staggerItem} className="shrink-0 relative w-28 h-28 sm:w-[8.25rem] sm:h-[8.25rem]">
+          <motion.div variants={staggerItem} className="shrink-0 relative top-1 w-28 h-28 sm:w-[8.25rem] sm:h-[8.25rem]">
             <img
               src="/picture.jpg"
               alt="Danilo Moura"
               className="w-full h-full object-cover rounded-none ring-[1px] ring-white/15"
+              style={{ objectPosition: "center 60%" }}
             />
           </motion.div>
         <div>
