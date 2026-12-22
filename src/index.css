@@ -8,6 +8,7 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Instrument Serif", "Georgia", serif;
   --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --container-2xl: 50.4rem;
 
   /* Cores – alto contraste, elegante (off-white / dark) */
   --color-surface-dark: #0c0c0c;
