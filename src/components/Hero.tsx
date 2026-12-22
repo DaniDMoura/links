@@ -81,7 +81,7 @@ export const Hero: FC = () => {
             variants={staggerItem}
             className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight"
           >
-            Software Developer & Student
+            Software Engineer & Student
           </motion.p>
         </div>
       </div>
