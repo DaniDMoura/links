@@ -20,19 +20,9 @@ const SOCIAL_LINKS = [
     icon: <LinkedInLogoIcon width={18} height={18} className="text-current icon-appearance" />,
   },
   {
-    href: "https://www.instagram.com/danilosmoura_",
-    label: "Instagram",
-    icon: <InstagramLogoIcon width={18} height={18} className="text-current icon-appearance" />,
-  },
-  {
     href: "https://x.com/danilosmoura_",
     label: "X (Twitter)",
     icon: <SocialIcon name="x" size={15.25} />,
-  },
-  {
-    href: "https://lattes.cnpq.br/7340361294745560",
-    label: "Lattes",
-    icon: <LattesIcon width={18} height={18} className="text-current icon-appearance" />,
   },
   {
     href: "https://github.com/DaniDMoura",
@@ -43,6 +33,16 @@ const SOCIAL_LINKS = [
     href: "mailto:me@danilomoura.dev.br",
     label: "Email",
     icon: <EnvelopeClosedIcon width={18} height={18} className="text-current icon-appearance" />,
+  },
+  {
+    href: "https://lattes.cnpq.br/7340361294745560",
+    label: "Lattes",
+    icon: <LattesIcon width={18} height={18} className="text-current icon-appearance" />,
+  },
+  {
+    href: "https://www.instagram.com/danilosmoura_",
+    label: "Instagram",
+    icon: <InstagramLogoIcon width={18} height={18} className="text-current icon-appearance" />,
   },
 ] as const;
 

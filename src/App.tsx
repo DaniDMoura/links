@@ -7,7 +7,9 @@ const App: FC = () => {
   return (
     <div className="h-screen overflow-hidden bg-[var(--color-surface-dark)] text-white font-sans antialiased">
       <main className="relative z-10 h-full flex flex-col overflow-hidden">
-        <Hero />
+        <div className="relative flex flex-1 min-h-0 flex-col scale-90 origin-center">
+          <Hero />
+        </div>
         <Footer />
       </main>
       <Analytics />
