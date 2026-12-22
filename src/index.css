@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Design tokens – única fonte de verdade para cores, tipografia e espaçamento
+   Design tokens – the only source of truth for colors, typography, and spacing
    ========================================================================== */
 @theme {
   /* Tipografia – serif para identidade refinada, sans para corpo */
@@ -21,7 +21,7 @@
   --color-border: rgba(255, 255, 255, 0.12);
   --color-border-light: #e5e5e5;
 
-  /* Gradientes reutilizáveis */
+  /* Reusable gradients */
   --gradient-hero-text: linear-gradient(
     180deg,
     #ffffff 0%,
@@ -40,7 +40,7 @@
     rgba(12, 12, 12, 0.98) 100%
   );
 
-  /* Espaçamento – cantos retos, identidade minimalista */
+  /* Spacing – sharp corners, minimalist identity */
   --section-padding-y: clamp(4rem, 10vw, 6rem);
   --section-padding-x: clamp(1.5rem, 5vw, 3rem);
   --radius-button: 0;
@@ -57,7 +57,7 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Utilitários de gradiente em texto (estilo profissional do reference) */
+/* Text gradient utilities (professional reference style) */
 .gradient-text {
   background: var(--gradient-hero-text);
   -webkit-background-clip: text;
@@ -65,7 +65,7 @@
   background-clip: text;
 }
 
-/* Ícones: traços finos, cantos vivos – alinhado à identidade */
+/* Icons: thin strokes, sharp corners – aligned with the identity */
 .icon-appearance path,
 .icon-appearance polygon,
 .icon-appearance circle {
@@ -74,12 +74,12 @@
   stroke-linejoin: miter;
 }
 
-/* Títulos com serif para identidade editorial/refinada */
+/* Serif headings for an editorial/refined identity */
 .font-serif {
   font-family: var(--font-serif);
 }
 
-/* Nome no hero: espaçamento entre letras equilibrado para a serif */
+/* Hero name: balanced letter spacing for the serif */
 .hero-title {
   letter-spacing: 0.03em;
 }

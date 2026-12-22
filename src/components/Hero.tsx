@@ -102,7 +102,7 @@ export const Hero: FC = () => {
           variant="primary"
           className="h-10 px-5 text-xs"
         >
-          Entrar em contato
+Get in touch
         </Button>
       </motion.div>
     </motion.div>
