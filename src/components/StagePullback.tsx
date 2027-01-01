@@ -32,8 +32,9 @@ export const StagePullback: FC<StagePullbackProps> = ({ children }) => {
   const isSettled = reducedMotion || status === "complete";
   const isZoomedParked = status === "running" && !isPullingBack;
 
-  const targetScale = isSettled ? RESTING_STAGE_SCALE : isPullingBack ? RESTING_STAGE_SCALE : zoomedTarget.scale;
-  const targetY = isSettled ? 0 : isPullingBack ? 0 : zoomedTarget.y;
+  const targetScale =
+    isSettled || isPullingBack ? RESTING_STAGE_SCALE : zoomedTarget.scale;
+  const targetY = isSettled || isPullingBack ? 0 : zoomedTarget.y;
   const targetOpacity = isWaitingFonts ? 0 : 1;
 
   // Keep the context's transform ref synchronized for instant/non-animated state changes.

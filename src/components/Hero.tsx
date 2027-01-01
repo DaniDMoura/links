@@ -94,7 +94,11 @@ export const Hero: FC = () => {
             </WireframeReveal>
           </div>
           <div>
-            <h1 className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title">
+            <h1
+              ref={registerTarget("identity-heading")}
+              data-choreography-target="identity-heading"
+              className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title"
+            >
               <motion.span
                 ref={registerTarget("monogram-d")}
                 data-choreography-target="monogram-d"
@@ -104,7 +108,11 @@ export const Hero: FC = () => {
                 transition={
                   isSettled || isWaitingFonts
                     ? { duration: 0 }
-                    : { delay: 1.9, duration: 0.1, ease: "easeOut" }
+                    : {
+                        delay: CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.crossfadeStart,
+                        duration: 0.1,
+                        ease: "easeOut",
+                      }
                 }
               >
                 D
@@ -122,7 +130,11 @@ export const Hero: FC = () => {
                 anilo Moura
               </WireframeReveal>
             </h1>
-            <p className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight">
+            <p
+              ref={registerTarget("identity-subtitle")}
+              data-choreography-target="identity-subtitle"
+              className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight"
+            >
               <WireframeReveal
                 mode="ink-wave"
                 as="span"

@@ -25,6 +25,7 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
   fullyParallel: true,
+  workers: process.env.CI ? 1 : 2,
   retries: 0,
   use: {
     baseURL: "http://127.0.0.1:4173",

@@ -3,13 +3,12 @@ import { useChoreography } from "../hooks/useChoreography";
 import {
   CHOREOGRAPHY_TIMING,
   type ChoreographyLayoutMetrics,
+  computePreludeBox,
+  easeInOutCubic,
+  easeOutCubic,
+  easeOutQuart,
+  lerp,
 } from "../lib/choreography";
-import {
-  MONOGRAM_VIEWBOX_HEIGHT,
-  MONOGRAM_VIEWBOX_WIDTH,
-} from "../lib/monogramGlyph";
-
-const MONOGRAM_ASPECT = MONOGRAM_VIEWBOX_WIDTH / MONOGRAM_VIEWBOX_HEIGHT;
 
 const EXPAND_START = CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.start; // 1.45
 const EXPAND_END = CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.end; // 2.00
@@ -27,51 +26,17 @@ interface GuideLine {
   y2: number;
 }
 
-function clamp01(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function easeOutQuart(t: number): number {
-  const c = clamp01(t);
-  return 1 - Math.pow(1 - c, 4);
-}
-
-function easeOutCubic(t: number): number {
-  const c = clamp01(t);
-  return 1 - Math.pow(1 - c, 3);
-}
-
-function easeInOutCubic(t: number): number {
-  const c = clamp01(t);
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
-}
-
-function computePreludeOriginBox(viewportWidth: number, viewportHeight: number) {
-  const maxHeightFromWidth = (viewportWidth * 0.72) / MONOGRAM_ASPECT;
-  const height = Math.max(
-    140,
-    Math.min(viewportHeight * 0.36, 320, maxHeightFromWidth),
-  );
-  const width = height * MONOGRAM_ASPECT;
-  return {
-    left: (viewportWidth - width) / 2,
-    top: (viewportHeight - height) / 2,
-    width,
-    height,
-  };
-}
-
 function buildGuideLines(metrics: ChoreographyLayoutMetrics): GuideLine[] {
   const vpW = metrics.viewportWidth || 1;
   const vpH = metrics.viewportHeight || 1;
-  const { portrait, "identity-block": identity, "social-stack": social, "primary-cta": cta } =
-    metrics.targets;
+  const {
+    portrait,
+    "identity-block": identity,
+    "identity-heading": identityHeading,
+    "identity-subtitle": identitySubtitle,
+    "social-stack": social,
+    "primary-cta": cta,
+  } = metrics.targets;
 
   const lines: GuideLine[] = [];
 
@@ -106,6 +71,26 @@ function buildGuideLines(metrics: ChoreographyLayoutMetrics): GuideLine[] {
     );
   }
 
+  if (identityHeading) {
+    lines.push({
+      anchor: "identity-heading-bottom",
+      x1: 0,
+      y1: identityHeading.bottom,
+      x2: vpW,
+      y2: identityHeading.bottom,
+    });
+  }
+
+  if (identitySubtitle) {
+    lines.push({
+      anchor: "identity-subtitle-bottom",
+      x1: 0,
+      y1: identitySubtitle.bottom,
+      x2: vpW,
+      y2: identitySubtitle.bottom,
+    });
+  }
+
   if (social) {
     lines.push(
       { anchor: "social-top", x1: 0, y1: social.top, x2: vpW, y2: social.top },
@@ -138,7 +123,10 @@ export const DraftingGuides: FC = () => {
   const groupRef = useRef<SVGGElement | null>(null);
   const clipRectRef = useRef<SVGRectElement | null>(null);
   const metricsRef = useRef(metrics);
-  metricsRef.current = metrics;
+
+  useEffect(() => {
+    metricsRef.current = metrics;
+  }, [metrics]);
 
   const isRunning = !reducedMotion && status === "running" && startedAt !== null;
 
@@ -186,7 +174,7 @@ export const DraftingGuides: FC = () => {
       const expandT = easeOutQuart(
         (elapsed - EXPAND_START) / (EXPAND_END - EXPAND_START),
       );
-      const origin = computePreludeOriginBox(vpW, vpH);
+      const origin = computePreludeBox(vpW, vpH);
       clipRect.setAttribute("x", String(lerp(origin.left, 0, expandT)));
       clipRect.setAttribute("y", String(lerp(origin.top, 0, expandT)));
       clipRect.setAttribute("width", String(lerp(origin.width, vpW, expandT)));
@@ -213,7 +201,7 @@ export const DraftingGuides: FC = () => {
 
   const vpW = metrics.viewportWidth || 1;
   const vpH = metrics.viewportHeight || 1;
-  const origin = computePreludeOriginBox(vpW, vpH);
+  const origin = computePreludeBox(vpW, vpH);
   const lines = buildGuideLines(metrics);
 
   return (

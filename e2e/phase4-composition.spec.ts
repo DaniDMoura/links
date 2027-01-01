@@ -1,25 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const GOOGLE_FONTS_CSS_GLOB = "https://fonts.googleapis.com/**";
-const GOOGLE_FONTS_BINARY_GLOB = "https://fonts.gstatic.com/**";
-
-const EXPECTED_SOCIAL_LINKS = [
-  { name: "LinkedIn", href: "https://www.linkedin.com/in/danilosantos-moura/" },
-  { name: "X (Twitter)", href: "https://x.com/danilosmoura_" },
-  { name: "GitHub", href: "https://github.com/DaniDMoura" },
-  { name: "Email", href: "mailto:me@danilomoura.dev.br" },
-  { name: "Lattes", href: "https://lattes.cnpq.br/7340361294745560" },
-  { name: "Instagram", href: "https://www.instagram.com/danilosmoura_" },
-] as const;
-
-async function fulfillGoogleFontsImmediately(page: Page) {
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
-  );
-  await page.route(GOOGLE_FONTS_BINARY_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
-  );
-}
+import { expect, test } from "@playwright/test";
+import { EXPECTED_SOCIAL_LINKS, fulfillGoogleFontsImmediately } from "./helpers";
 
 test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, and immediate clickability", async ({
   page,
@@ -44,6 +24,7 @@ test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, a
     let sawStagger = false;
     let sawBorderTrace = false;
     let sawLabelGhost = false;
+    const firstRevealTimes: Array<number | null> = links.map(() => null);
     let earlyClickCheck: { hitInsideLink: boolean; hitIsOverlay: boolean; clicked: boolean } | null =
       null;
 
@@ -56,12 +37,16 @@ test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, a
     links.forEach((a) => a.addEventListener("click", onClick));
 
     while (performance.now() < deadline) {
-      const revealedFlags = links.map((a) => {
+      const now = performance.now();
+      const revealedFlags = links.map((a, idx) => {
         const borderTrace = a.querySelector("[data-border-trace]");
-        if (!borderTrace) {
-          return true;
+        const revealed = borderTrace
+          ? Number(getComputedStyle(borderTrace).opacity) > 0
+          : true;
+        if (revealed && firstRevealTimes[idx] === null) {
+          firstRevealTimes[idx] = now;
         }
-        return Number(getComputedStyle(borderTrace).opacity) > 0;
+        return revealed;
       });
 
       const revealedCount = revealedFlags.filter(Boolean).length;
@@ -106,7 +91,13 @@ test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, a
         };
       }
 
-      if (sawStagger && sawBorderTrace && sawLabelGhost && earlyClickCheck) {
+      if (
+        sawStagger &&
+        sawBorderTrace &&
+        sawLabelGhost &&
+        earlyClickCheck &&
+        firstRevealTimes.every((t) => t !== null)
+      ) {
         break;
       }
 
@@ -120,6 +111,7 @@ test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, a
       sawStagger,
       sawBorderTrace,
       sawLabelGhost,
+      firstRevealTimes,
       earlyClickCheck,
     };
   });
@@ -128,6 +120,12 @@ test("Social Links stagger top-to-bottom with border sweep, fine-stroke label, a
   expect(observations.sawBorderTrace).toBe(true);
   expect(observations.sawStagger).toBe(true);
   expect(observations.sawLabelGhost).toBe(true);
+  expect(observations.firstRevealTimes.every((t) => t !== null)).toBe(true);
+  const revealTimes = observations.firstRevealTimes as number[];
+  for (let i = 0; i < revealTimes.length - 1; i += 1) {
+    expect(revealTimes[i]).toBeLessThanOrEqual(revealTimes[i + 1]);
+  }
+  expect(revealTimes[0]).toBeLessThan(revealTimes[revealTimes.length - 1]);
   expect(observations.earlyClickCheck).toEqual({
     hitInsideLink: true,
     hitIsOverlay: false,
@@ -196,10 +194,10 @@ test("Primary CTA enters hollow, curtain-fills white left-to-right with dark lab
       null;
 
     while (performance.now() < deadline) {
-      const outline = cta.querySelector("[data-cta-outline]") as HTMLElement | null;
-      const fill = cta.querySelector("[data-cta-fill]") as HTMLElement | null;
+      const outline = cta.querySelector("[data-primary-cta-outline]") as HTMLElement | null;
+      const fill = cta.querySelector("[data-primary-cta-fill]") as HTMLElement | null;
       const ghostLabel = cta.querySelector("[data-wireframe-ghost]") as HTMLElement | null;
-      const darkLabel = cta.querySelector("[data-cta-label]") as HTMLElement | null;
+      const darkLabel = cta.querySelector("[data-primary-cta-label]") as HTMLElement | null;
 
       if (outline && fill && ghostLabel) {
         const outlineOpacity = Number(getComputedStyle(outline).opacity);
@@ -281,8 +279,8 @@ test("Primary CTA enters hollow, curtain-fills white left-to-right with dark lab
   expect((await cta.textContent())?.trim()).toBe("Get in touch");
 
   // All temporary CTA wireframe/curtain overlays must be unmounted
-  await expect(cta.locator("[data-cta-outline]")).toHaveCount(0);
-  await expect(cta.locator("[data-cta-fill]")).toHaveCount(0);
+  await expect(cta.locator("[data-primary-cta-outline]")).toHaveCount(0);
+  await expect(cta.locator("[data-primary-cta-fill]")).toHaveCount(0);
   await expect(cta.locator("[data-wireframe-ghost]")).toHaveCount(0);
 
   // Settled exact resting styles: dark #171717 text on solid white background
@@ -295,6 +293,117 @@ test("Primary CTA enters hollow, curtain-fills white left-to-right with dark lab
   });
   expect(settledStyles.backgroundColor).toBe("rgb(255, 255, 255)");
   expect(settledStyles.color).toBe("rgb(23, 23, 23)");
+});
+
+test("Primary CTA white fill curtain edge stays synced with dark and ghost label clips at mid-sweep", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fulfillGoogleFontsImmediately(page);
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("[data-choreography-state]")).toHaveAttribute(
+    "data-choreography-state",
+    "running",
+  );
+
+  const samples = await page.evaluate(async () => {
+    const parseInset = (raw: string, sizePx: number) => {
+      const match = raw.match(/inset\(([^)]+)\)/);
+      if (!match) return null;
+      const tokens = match[1].trim().split(/\s+/);
+      const toPx = (tok: string) => {
+        const val = parseFloat(tok);
+        if (Number.isNaN(val)) return 0;
+        return tok.endsWith("%") ? (val / 100) * sizePx : val;
+      };
+      if (tokens.length === 1) {
+        const all = toPx(tokens[0]);
+        return { right: all, left: all };
+      }
+      if (tokens.length === 2) {
+        const lr = toPx(tokens[1]);
+        return { right: lr, left: lr };
+      }
+      if (tokens.length === 3) {
+        const lr = toPx(tokens[1]);
+        return { right: lr, left: lr };
+      }
+      return { right: toPx(tokens[1]), left: toPx(tokens[3]) };
+    };
+
+    const cta = document.querySelector<HTMLAnchorElement>(
+      '[data-choreography-target="primary-cta"] a',
+    );
+    if (!cta) return [];
+
+    const deadline = performance.now() + 4_100;
+    const collected: Array<{
+      fillT: number;
+      fillEdgeX: number;
+      darkEdgeX: number;
+      ghostEdgeX: number;
+      darkDeltaPx: number;
+      ghostDeltaPx: number;
+    }> = [];
+
+    let capturedEarly = false;
+    let capturedLate = false;
+
+    while (performance.now() < deadline && (!capturedEarly || !capturedLate)) {
+      const fill = cta.querySelector<HTMLElement>("[data-primary-cta-fill]");
+      const darkLabel = cta.querySelector<HTMLElement>("[data-primary-cta-label]");
+      const ghostLabel = cta.querySelector<HTMLElement>("[data-wireframe-ghost]");
+
+      if (fill && darkLabel && ghostLabel) {
+        const fillRect = fill.getBoundingClientRect();
+        const labelRect = darkLabel.getBoundingClientRect();
+        const ghostRect = ghostLabel.getBoundingClientRect();
+        const fillLocalW = fill.offsetWidth || fillRect.width;
+        const labelLocalW = darkLabel.offsetWidth || labelRect.width;
+        const ghostLocalW = ghostLabel.offsetWidth || ghostRect.width;
+        const fillScaleX = fillLocalW > 0 ? fillRect.width / fillLocalW : 1;
+        const labelScaleX = labelLocalW > 0 ? labelRect.width / labelLocalW : 1;
+        const ghostScaleX = ghostLocalW > 0 ? ghostRect.width / ghostLocalW : 1;
+
+        const fillInset = parseInset(fill.style.clipPath, fillLocalW);
+        const darkInset = parseInset(darkLabel.style.clipPath, labelLocalW);
+        const ghostInset = parseInset(ghostLabel.style.clipPath, ghostLocalW);
+
+        if (fillInset && darkInset && ghostInset && fillLocalW > 0) {
+          const fillT = 1 - fillInset.right / fillLocalW;
+          const isEarly = !capturedEarly && fillT >= 0.2 && fillT <= 0.35;
+          const isLate = !capturedLate && fillT >= 0.65 && fillT <= 0.8;
+
+          if (isEarly || isLate) {
+            const fillEdgeX = fillRect.left + (fillLocalW - fillInset.right) * fillScaleX;
+            const darkEdgeX = labelRect.left + (labelLocalW - darkInset.right) * labelScaleX;
+            const ghostEdgeX = ghostRect.left + ghostInset.left * ghostScaleX;
+            collected.push({
+              fillT,
+              fillEdgeX,
+              darkEdgeX,
+              ghostEdgeX,
+              darkDeltaPx: Math.abs(darkEdgeX - fillEdgeX),
+              ghostDeltaPx: Math.abs(ghostEdgeX - fillEdgeX),
+            });
+            if (isEarly) capturedEarly = true;
+            if (isLate) capturedLate = true;
+          }
+        }
+      }
+
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    }
+
+    return collected;
+  });
+
+  expect(samples.length).toBeGreaterThanOrEqual(1);
+  for (const s of samples) {
+    expect(s.darkDeltaPx, `dark label edge drifted at fillT=${s.fillT.toFixed(2)}`).toBeLessThanOrEqual(2);
+    expect(s.ghostDeltaPx, `ghost label edge drifted at fillT=${s.fillT.toFixed(2)}`).toBeLessThanOrEqual(2);
+  }
 });
 
 test("Real Playwright clicks succeed immediately on Social Link and Primary CTA while revealing", async ({
@@ -363,27 +472,37 @@ test("Footer drafts in via fine-stroke reveal during 3.75–4.10s as Drafting Gu
     "running",
   );
 
-  const sawFooterDraft = await page.evaluate(async () => {
+  const draftedFooterTexts = await page.evaluate(async () => {
     const start = performance.now();
     const deadline = start + 4_250;
     const footer = document.querySelector("footer");
-    if (!footer) return false;
+    if (!footer) return [];
 
+    const seen = new Set<string>();
     while (performance.now() < deadline) {
-      const ghosts = Array.from(footer.querySelectorAll("[data-wireframe-ghost]")) as HTMLElement[];
-      if (
-        ghosts.some(
-          (g) => Number(getComputedStyle(g).opacity) > 0 && g.classList.contains("wireframe-outline-fine"),
-        )
-      ) {
-        return true;
+      const ghosts = Array.from(footer.querySelectorAll<HTMLElement>("[data-wireframe-ghost]"));
+      for (const g of ghosts) {
+        if (
+          Number(getComputedStyle(g).opacity) > 0 &&
+          g.classList.contains("wireframe-outline-fine")
+        ) {
+          const text = g.getAttribute("data-wireframe-text");
+          if (text) seen.add(text);
+        }
+      }
+      if (seen.size >= 4) {
+        break;
       }
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     }
-    return false;
+    return Array.from(seen);
   });
 
-  expect(sawFooterDraft).toBe(true);
+  const expectedYear = new Date().getFullYear();
+  expect(draftedFooterTexts).toContain(`© ${expectedYear} Danilo Moura. All rights reserved.`);
+  expect(draftedFooterTexts).toContain("Privacy");
+  expect(draftedFooterTexts).toContain("danilomoura.me");
+  expect(draftedFooterTexts).toContain("danilomoura.dev.br");
 
   await expect(page.locator("[data-choreography-state]")).toHaveAttribute(
     "data-choreography-state",
@@ -537,8 +656,8 @@ test("prefers-reduced-motion renders Social Links, Primary CTA, and Footer immed
   );
 
   await expect(page.locator("[data-border-trace]")).toHaveCount(0);
-  await expect(page.locator("[data-cta-outline]")).toHaveCount(0);
-  await expect(page.locator("[data-cta-fill]")).toHaveCount(0);
+  await expect(page.locator("[data-primary-cta-outline]")).toHaveCount(0);
+  await expect(page.locator("[data-primary-cta-fill]")).toHaveCount(0);
   await expect(page.locator("[data-wireframe-ghost]")).toHaveCount(0);
   await expect(page.locator("[data-choreography-overlay]")).toHaveCount(0);
 

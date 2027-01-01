@@ -1,45 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const GOOGLE_FONTS_CSS_GLOB = "https://fonts.googleapis.com/**";
-const GOOGLE_FONTS_BINARY_GLOB = "https://fonts.gstatic.com/**";
-
-const EXPECTED_SOCIAL_LINKS = [
-  {
-    name: "LinkedIn",
-    href: "https://www.linkedin.com/in/danilosantos-moura/",
-  },
-  {
-    name: "X (Twitter)",
-    href: "https://x.com/danilosmoura_",
-  },
-  {
-    name: "GitHub",
-    href: "https://github.com/DaniDMoura",
-  },
-  {
-    name: "Email",
-    href: "mailto:me@danilomoura.dev.br",
-  },
-  {
-    name: "Lattes",
-    href: "https://lattes.cnpq.br/7340361294745560",
-  },
-  {
-    name: "Instagram",
-    href: "https://www.instagram.com/danilosmoura_",
-  },
-] as const;
+import { expect, test } from "@playwright/test";
+import {
+  EXPECTED_SOCIAL_LINKS,
+  fulfillGoogleFontsImmediately,
+  setupDeferredFontGate,
+} from "./helpers";
 
 const VECTOR_PRIMITIVE_SELECTOR = "path, rect, circle, polygon, polyline, line, ellipse";
-
-async function fulfillGoogleFontsImmediately(page: Page) {
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
-  );
-  await page.route(GOOGLE_FONTS_BINARY_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
-  );
-}
 
 test("all six Social Links render unified 1px stroked decorative icons with exact semantics", async ({
   page,
@@ -118,23 +84,10 @@ test("all six Social Links render unified 1px stroked decorative icons with exac
 });
 
 test("Stroke-Traced Icons hold undrawn while waiting for fonts", async ({ page }) => {
-  const delayedFontUrl = "https://fonts.gstatic.com/s/test/stroke-icons.woff2";
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/css",
-      body: `@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; src: url("${delayedFontUrl}") format("woff2"); }`,
-    }),
+  const { releaseFont } = await setupDeferredFontGate(
+    page,
+    "https://fonts.gstatic.com/s/test/stroke-icons.woff2",
   );
-
-  let releaseFont!: () => void;
-  const fontGate = new Promise<void>((resolve) => {
-    releaseFont = resolve;
-  });
-  await page.route(delayedFontUrl, async (route) => {
-    await fontGate;
-    await route.fulfill({ status: 404, contentType: "font/woff2", body: "" });
-  });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const root = page.locator("[data-choreography-state]");
