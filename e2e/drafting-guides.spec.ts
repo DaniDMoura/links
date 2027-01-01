@@ -1,16 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const GOOGLE_FONTS_CSS_GLOB = "https://fonts.googleapis.com/**";
-const GOOGLE_FONTS_BINARY_GLOB = "https://fonts.gstatic.com/**";
-
-async function fulfillGoogleFontsImmediately(page: Page) {
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
-  );
-  await page.route(GOOGLE_FONTS_BINARY_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
-  );
-}
+import { fulfillGoogleFontsImmediately } from "./helpers";
 
 interface LineCoords {
   x1: number;
@@ -35,6 +24,8 @@ interface Snapshot {
     viewportHeight: number;
     portrait: Rect | null;
     identity: Rect | null;
+    identityHeading: Rect | null;
+    identitySubtitle: Rect | null;
     social: Rect | null;
     cta: Rect | null;
   };
@@ -79,6 +70,8 @@ async function readGuidesAndBounds(page: Page): Promise<Snapshot> {
         viewportHeight: window.innerHeight,
         portrait: readRect('[data-choreography-target="portrait"]'),
         identity: readRect('[data-choreography-target="identity-block"]'),
+        identityHeading: readRect('[data-choreography-target="identity-heading"]'),
+        identitySubtitle: readRect('[data-choreography-target="identity-subtitle"]'),
         social: readRect('[data-choreography-target="social-stack"]'),
         cta: readRect('[data-choreography-target="primary-cta"]'),
       },
@@ -86,12 +79,70 @@ async function readGuidesAndBounds(page: Page): Promise<Snapshot> {
   });
 }
 
+function guidesMatchBounds(snapshot: Snapshot, tolerance = 4): boolean {
+  const { guides, bounds } = snapshot;
+  const {
+    viewportWidth: vw,
+    viewportHeight: vh,
+    portrait,
+    identity,
+    identityHeading,
+    identitySubtitle,
+    social,
+    cta,
+  } = bounds;
+  if (!portrait || !identity || !identityHeading || !identitySubtitle || !social || !cta) {
+    return false;
+  }
+
+  const okH = (name: string, expectedY: number) => {
+    const l = guides[name];
+    return Boolean(
+      l &&
+        Math.abs(l.x1) <= tolerance &&
+        Math.abs(l.x2 - vw) <= tolerance &&
+        Math.abs(l.y1 - expectedY) <= tolerance &&
+        Math.abs(l.y2 - expectedY) <= tolerance,
+    );
+  };
+  const okV = (name: string, expectedX: number) => {
+    const l = guides[name];
+    return Boolean(
+      l &&
+        Math.abs(l.y1) <= tolerance &&
+        Math.abs(l.y2 - vh) <= tolerance &&
+        Math.abs(l.x1 - expectedX) <= tolerance &&
+        Math.abs(l.x2 - expectedX) <= tolerance,
+    );
+  };
+
+  return (
+    okH("portrait-top", portrait.top) &&
+    okH("identity-heading-bottom", identityHeading.bottom) &&
+    okH("identity-subtitle-bottom", identitySubtitle.bottom) &&
+    okH("social-top", social.top) &&
+    okH("cta-bottom", cta.bottom) &&
+    okV("portrait-left", portrait.left) &&
+    okV("viewport-center-x", vw / 2)
+  );
+}
+
 function assertGuidesMatchBounds(snapshot: Snapshot, tolerance = 4) {
   const { guides, bounds } = snapshot;
-  const { viewportWidth: vw, viewportHeight: vh, portrait, identity, social, cta } =
-    bounds;
+  const {
+    viewportWidth: vw,
+    viewportHeight: vh,
+    portrait,
+    identity,
+    identityHeading,
+    identitySubtitle,
+    social,
+    cta,
+  } = bounds;
   expect(portrait).not.toBeNull();
   expect(identity).not.toBeNull();
+  expect(identityHeading).not.toBeNull();
+  expect(identitySubtitle).not.toBeNull();
   expect(social).not.toBeNull();
   expect(cta).not.toBeNull();
 
@@ -132,6 +183,8 @@ function assertGuidesMatchBounds(snapshot: Snapshot, tolerance = 4) {
   checkHorizontal("portrait-bottom", portrait!.bottom);
   checkHorizontal("identity-top", identity!.top);
   checkHorizontal("identity-bottom", identity!.bottom);
+  checkHorizontal("identity-heading-bottom", identityHeading!.bottom);
+  checkHorizontal("identity-subtitle-bottom", identitySubtitle!.bottom);
   checkHorizontal("social-top", social!.top);
   checkHorizontal("social-bottom", social!.bottom);
   checkHorizontal("cta-top", cta!.top);
@@ -240,30 +293,68 @@ test("Drafting Guides expand around 1.5s, align to desktop DOM bounds, allow poi
   // Coordinates align within <= 4px of live DOM bounds
   assertGuidesMatchBounds(await readGuidesAndBounds(page), 4);
 
-  // Verify guides stay aligned and unobstructed after Stage Pullback settles (~3.5s) while guides remain active
-  await page.waitForTimeout(1_450);
+  // Wait until Stage Pullback settles (scaleX -> 0.9) while guides remain active
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const stage = document.querySelector<HTMLElement>(
+            '[data-choreography-stage="true"]',
+          );
+          if (!stage) return 1;
+          const raw = getComputedStyle(stage).transform;
+          return raw && raw !== "none" ? new DOMMatrixReadOnly(raw).a : 1;
+        }),
+      { timeout: 3_000, intervals: [50] },
+    )
+    .toBeCloseTo(0.9, 2);
   await expect(guides).toHaveAttribute("data-guides-active", "true");
   assertGuidesMatchBounds(await readGuidesAndBounds(page), 4);
 
-  const linkHitCheck = await page.evaluate(() => {
-    const check = (text: string) => {
-      const link = Array.from(document.querySelectorAll("a")).find(
-        (a) => a.textContent?.trim() === text,
-      );
-      if (!link) return false;
-      const r = link.getBoundingClientRect();
-      const topEl = document.elementFromPoint(
-        r.left + r.width / 2,
-        r.top + r.height / 2,
-      );
-      return Boolean(topEl && (topEl === link || link.contains(topEl)));
-    };
-    return {
-      github: check("GitHub"),
-      cta: check("Get in touch"),
-    };
+  // Verify links are unobstructed by guides once Stage Pullback settles and Primary CTA enters (3.55s)
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const check = (text: string) => {
+            const link = Array.from(document.querySelectorAll("a")).find(
+              (a) => a.textContent?.trim() === text,
+            );
+            if (!link) return false;
+            const r = link.getBoundingClientRect();
+            const topEl = document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
+            );
+            return Boolean(topEl && (topEl === link || link.contains(topEl)));
+          };
+          return {
+            github: check("GitHub"),
+            cta: check("Get in touch"),
+          };
+        }),
+      { timeout: 1_500, intervals: [50] },
+    )
+    .toEqual({ github: true, cta: true });
+
+  // Observe progressive fade-out during 3.85–4.25s before guides deactivate to 0
+  const sawProgressiveFade = await page.evaluate(async () => {
+    const deadline = performance.now() + 1_500;
+    const guidesEl = document.querySelector('[data-choreography-guides="true"]');
+    if (!guidesEl) return false;
+    while (performance.now() < deadline) {
+      const opacity = Number(getComputedStyle(guidesEl).opacity);
+      if (opacity > 0.05 && opacity < 0.95) {
+        return true;
+      }
+      if (opacity === 0) {
+        return false;
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    }
+    return false;
   });
-  expect(linkHitCheck).toEqual({ github: true, cta: true });
+  expect(sawProgressiveFade).toBe(true);
 
   // After 4.25s, guides fade smoothly to computed opacity 0 and deactivate
   await expect(root).toHaveAttribute("data-choreography-state", "complete", {
@@ -316,12 +407,10 @@ test("Drafting Guides dynamically realign on mid-sequence viewport resizes", asy
   // Resize to mid-width desktop
   await page.setViewportSize({ width: 900, height: 700 });
   await expect
-    .poll(async () => {
-      const snap = await readGuidesAndBounds(page);
-      return snap.guides["viewport-center-x"]?.x1 ?? 0;
+    .poll(async () => guidesMatchBounds(await readGuidesAndBounds(page), 4), {
+      timeout: 1_500,
     })
-    .toBeCloseTo(450, 0);
-  await page.waitForTimeout(80);
+    .toBe(true);
   const mediumSnapshot = await readGuidesAndBounds(page);
   expect(mediumSnapshot.guides["portrait-left"].x1).not.toBeCloseTo(
     desktopSnapshot.guides["portrait-left"].x1,
@@ -332,12 +421,10 @@ test("Drafting Guides dynamically realign on mid-sequence viewport resizes", asy
   // Resize to stacked mobile
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
-    .poll(async () => {
-      const snap = await readGuidesAndBounds(page);
-      return snap.guides["viewport-center-x"]?.x1 ?? 0;
+    .poll(async () => guidesMatchBounds(await readGuidesAndBounds(page), 4), {
+      timeout: 1_500,
     })
-    .toBeCloseTo(195, 0);
-  await page.waitForTimeout(80);
+    .toBe(true);
   const mobileSnapshot = await readGuidesAndBounds(page);
   assertGuidesMatchBounds(mobileSnapshot, 4);
 });

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { useChoreography } from "../hooks/useChoreography";
+import { clamp01, easeInOutCubic, easeOutCubic } from "../lib/choreography";
 
 type WireframeRevealBaseProps = {
   className?: string;
@@ -19,7 +20,6 @@ export type WireframeInkWaveProps = WireframeRevealBaseProps & {
   duration: number;
   as?: "span" | "div";
   textClassName?: string;
-  ghostText?: string;
 };
 
 export type WireframeFineStrokeProps = WireframeRevealBaseProps & {
@@ -28,7 +28,6 @@ export type WireframeFineStrokeProps = WireframeRevealBaseProps & {
   duration: number;
   as?: "span" | "div";
   textClassName?: string;
-  ghostText?: string;
 };
 
 export type WireframeFrameCurtainProps = WireframeRevealBaseProps & {
@@ -43,24 +42,6 @@ export type WireframeRevealProps =
   | WireframeInkWaveProps
   | WireframeFineStrokeProps
   | WireframeFrameCurtainProps;
-
-function clamp01(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-function easeOutCubic(t: number): number {
-  const clamped = clamp01(t);
-  return 1 - Math.pow(1 - clamped, 3);
-}
-
-function easeInOutCubic(t: number): number {
-  const clamped = clamp01(t);
-  return clamped < 0.5
-    ? 4 * clamped * clamped * clamped
-    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
-}
 
 function buildOrganicWavePath(progress: number, timeSec: number): string {
   const p = clamp01(progress);
@@ -92,7 +73,6 @@ const TextWireframeReveal: FC<WireframeInkWaveProps | WireframeFineStrokeProps> 
   duration,
   as = "span",
   textClassName,
-  ghostText,
   className,
   children,
 }) => {
@@ -111,7 +91,7 @@ const TextWireframeReveal: FC<WireframeInkWaveProps | WireframeFineStrokeProps> 
   const isWaitingFonts = status === "waiting-fonts";
 
   const resolvedGhostText =
-    ghostText ?? (typeof children === "string" ? children : undefined);
+    typeof children === "string" ? children : undefined;
 
   useEffect(() => {
     if (isSettled || status !== "running" || startedAt === null) {

@@ -1,16 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const GOOGLE_FONTS_CSS_GLOB = "https://fonts.googleapis.com/**";
-const GOOGLE_FONTS_BINARY_GLOB = "https://fonts.gstatic.com/**";
-
-async function fulfillGoogleFontsImmediately(page: Page) {
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
-  );
-  await page.route(GOOGLE_FONTS_BINARY_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
-  );
-}
+import { fulfillGoogleFontsImmediately } from "./helpers";
 
 test("Monogram Prelude renders centered hollow D, radiating construction lines, dual fill strokes, and fading crosshairs", async ({
   page,
@@ -48,6 +37,10 @@ test("Monogram Prelude renders centered hollow D, radiating construction lines, 
   const svg = monogram.locator("svg");
   await expect(svg).toHaveAttribute("viewBox", "0 0 530 1300");
   await expect(svg).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
+  const grad = svg.locator("linearGradient");
+  await expect(grad).toHaveAttribute("gradientUnits", "userSpaceOnUse");
+  await expect(grad).toHaveAttribute("y1", "0");
+  await expect(grad).toHaveAttribute("y2", "1300");
   const ratio = monogramBox!.width / monogramBox!.height;
   expect(ratio).toBeCloseTo(530 / 1300, 2);
 
@@ -126,15 +119,26 @@ async function sampleHandoffAlignment(page: Page) {
         deltaHeight: number;
         targetWidth: number;
         monogramWidth: number;
+        sawGradientCrossfade: boolean;
         targetBox: { x: number; y: number; width: number; height: number };
         monogramBox: { x: number; y: number; width: number; height: number };
       } | null>((resolve) => {
-        let checks = 0;
+        const deadline = performance.now() + 3_500;
+        let sawGradientCrossfade = false;
         const step = () => {
-          checks += 1;
           const monogramEl = document.querySelector('[data-choreography-monogram="true"]');
           const targetEl = document.querySelector('[data-choreography-target="monogram-d"]');
           if (monogramEl && targetEl) {
+            const gradOverlay = monogramEl.querySelector<SVGRectElement>(
+              '[data-choreography-gradient-overlay="true"]',
+            );
+            if (gradOverlay) {
+              const gOpacity = Number(getComputedStyle(gradOverlay).opacity);
+              if (gOpacity > 0.05 && gOpacity < 0.95) {
+                sawGradientCrossfade = true;
+              }
+            }
+
             const m = monogramEl.getBoundingClientRect();
             const t = targetEl.getBoundingClientRect();
             const mCx = m.left + m.width / 2;
@@ -151,13 +155,14 @@ async function sampleHandoffAlignment(page: Page) {
                 deltaHeight: Math.abs(m.height - t.height),
                 targetWidth: t.width,
                 monogramWidth: m.width,
+                sawGradientCrossfade,
                 targetBox: { x: t.left, y: t.top, width: t.width, height: t.height },
                 monogramBox: { x: m.left, y: m.top, width: m.width, height: m.height },
               });
               return;
             }
           }
-          if (checks > 240) {
+          if (performance.now() >= deadline) {
             resolve(null);
             return;
           }
@@ -180,10 +185,10 @@ test("Monogram Handoff aligns onto live D on desktop, preserves .gradient-text, 
     "running",
   );
 
-  // Sample right as handoff lands (~1.90-1.99s)
-  await page.waitForTimeout(1_450);
+  // Sample continuously until handoff crossfade (~1.90-1.99s)
   const alignment = await sampleHandoffAlignment(page);
   expect(alignment).not.toBeNull();
+  expect(alignment!.sawGradientCrossfade).toBe(true);
   expect(alignment!.deltaCenterX).toBeLessThanOrEqual(6);
   expect(alignment!.deltaCenterY).toBeLessThanOrEqual(6);
   expect(alignment!.deltaTop).toBeLessThanOrEqual(6);
@@ -238,7 +243,6 @@ test("Monogram Handoff aligns accurately on stacked mobile viewport (390x844)", 
     "running",
   );
 
-  await page.waitForTimeout(1_450);
   const alignment = await sampleHandoffAlignment(page);
   expect(alignment).not.toBeNull();
   expect(alignment!.deltaCenterX).toBeLessThanOrEqual(6);
@@ -275,8 +279,16 @@ test("mid-sequence viewport resize (1280x800 -> 390x844) recalculates Monogram H
     .boundingBox();
   expect(desktopD).not.toBeNull();
 
-  // Resize mid-sequence during the settled hold (~1.0s)
-  await page.waitForTimeout(1_000);
+  // Wait until Phase 1b dual stroke is active, then resize mid-sequence before handoff
+  await expect
+    .poll(
+      async () =>
+        page
+          .locator('[data-choreography-fill-stroke="bowl"]')
+          .evaluate((el) => Number(getComputedStyle(el).opacity)),
+      { timeout: 1_500 },
+    )
+    .toBe(1);
   await page.setViewportSize({ width: 390, height: 844 });
 
   // Wait for layout & ResizeObserver to settle on stacked mobile bounds

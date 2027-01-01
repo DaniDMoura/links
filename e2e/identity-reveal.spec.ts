@@ -1,16 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const GOOGLE_FONTS_CSS_GLOB = "https://fonts.googleapis.com/**";
-const GOOGLE_FONTS_BINARY_GLOB = "https://fonts.gstatic.com/**";
-
-async function fulfillGoogleFontsImmediately(page: Page) {
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
-  );
-  await page.route(GOOGLE_FONTS_BINARY_GLOB, (route) =>
-    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
-  );
-}
+import { expect, test } from "@playwright/test";
+import { fulfillGoogleFontsImmediately, setupDeferredFontGate } from "./helpers";
 
 async function samplePortraitReveal(page: Page) {
   return page.evaluate(async () => {
@@ -339,23 +328,10 @@ test("Identity Block heading and subtitle perform hollow-outline to organic ink-
 test("Identity Block and Portrait hold unrevealed with zero ghost flashes while waiting for fonts", async ({
   page,
 }) => {
-  const delayedFontUrl = "https://fonts.gstatic.com/s/test/identity-reveal.woff2";
-  await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/css",
-      body: `@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; src: url("${delayedFontUrl}") format("woff2"); }`,
-    }),
+  const { releaseFont } = await setupDeferredFontGate(
+    page,
+    "https://fonts.gstatic.com/s/test/identity-reveal.woff2",
   );
-
-  let releaseFont!: () => void;
-  const fontGate = new Promise<void>((resolve) => {
-    releaseFont = resolve;
-  });
-  await page.route(delayedFontUrl, async (route) => {
-    await fontGate;
-    await route.fulfill({ status: 404, contentType: "font/woff2", body: "" });
-  });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const root = page.locator("[data-choreography-state]");

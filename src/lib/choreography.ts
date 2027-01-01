@@ -1,7 +1,14 @@
+import {
+  MONOGRAM_VIEWBOX_HEIGHT,
+  MONOGRAM_VIEWBOX_WIDTH,
+} from "./monogramGlyph";
+
 export const FONT_GATE_TIMEOUT_MS = 500;
 export const RESTING_STAGE_SCALE = 0.9;
 export const MOBILE_BREAKPOINT_PX = 640;
 export const STAGE_EASE = [0.22, 1, 0.36, 1] as const;
+
+export const MONOGRAM_ASPECT = MONOGRAM_VIEWBOX_WIDTH / MONOGRAM_VIEWBOX_HEIGHT;
 
 export const DESKTOP_ZOOMED_SCALE = 1.12;
 export const MOBILE_ZOOMED_SCALE_CAP = 0.98;
@@ -13,7 +20,7 @@ export const CHOREOGRAPHY_TIMING = {
   PRELUDE_OUTLINE: { start: 0, end: 0.5 },
   PRELUDE_FILL: { start: 0.3, end: 0.95 },
   PRELUDE_HOLD: { start: 0.95, end: 1.45 },
-  MONOGRAM_HANDOFF: { start: 1.45, end: 2.0 },
+  MONOGRAM_HANDOFF: { start: 1.45, end: 2.0, crossfadeStart: 1.9 },
   IDENTITY_REVEAL: { start: 1.8, end: 2.85 },
   PORTRAIT_FRAME: { start: 1.8, end: 2.1 },
   PORTRAIT_WIPE: { start: 2.05, end: 2.75 },
@@ -37,6 +44,8 @@ export type ChoreographyTargetKey =
   | "monogram-d"
   | "portrait"
   | "identity-block"
+  | "identity-heading"
+  | "identity-subtitle"
   | "social-stack"
   | "primary-cta";
 
@@ -67,6 +76,60 @@ export interface ChoreographyLayoutMetrics {
 export interface StagePullbackTarget {
   scale: number;
   y: number;
+}
+
+export function clamp01(value: number): number {
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+export function easeOutCubic(t: number): number {
+  const c = clamp01(t);
+  return 1 - Math.pow(1 - c, 3);
+}
+
+export function easeInOutCubic(t: number): number {
+  const c = clamp01(t);
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+export function easeOutQuart(t: number): number {
+  const c = clamp01(t);
+  return 1 - Math.pow(1 - c, 4);
+}
+
+export interface PreludeBox {
+  left: number;
+  top: number;
+  centerX: number;
+  centerY: number;
+  width: number;
+  height: number;
+}
+
+export function computePreludeBox(
+  viewportWidth: number,
+  viewportHeight: number,
+): PreludeBox {
+  const maxHeightFromWidth = (viewportWidth * 0.72) / MONOGRAM_ASPECT;
+  const height = Math.max(
+    140,
+    Math.min(viewportHeight * 0.36, 320, maxHeightFromWidth),
+  );
+  const width = height * MONOGRAM_ASPECT;
+  return {
+    left: (viewportWidth - width) / 2,
+    top: (viewportHeight - height) / 2,
+    centerX: viewportWidth / 2,
+    centerY: viewportHeight / 2,
+    width,
+    height,
+  };
 }
 
 export function toMeasuredRect(rect: DOMRectReadOnly): MeasuredRect {

@@ -1,5 +1,14 @@
-import { type FC, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { CHOREOGRAPHY_TIMING } from "../lib/choreography";
+import { type FC, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  CHOREOGRAPHY_TIMING,
+  MONOGRAM_ASPECT,
+  type PreludeBox,
+  clamp01,
+  computePreludeBox,
+  easeInOutCubic,
+  easeOutQuart,
+  lerp,
+} from "../lib/choreography";
 import {
   BOWL_FILL_PATH,
   BOWL_FILL_WIDTH,
@@ -14,8 +23,6 @@ import {
 } from "../lib/monogramGlyph";
 import { useChoreography } from "../hooks/useChoreography";
 
-const MONOGRAM_ASPECT = MONOGRAM_VIEWBOX_WIDTH / MONOGRAM_VIEWBOX_HEIGHT;
-
 const STEM_STROKE_START = CHOREOGRAPHY_TIMING.PRELUDE_FILL.start; // 0.30
 const STEM_STROKE_END = 0.72;
 const BOWL_STROKE_START = 0.42;
@@ -24,17 +31,10 @@ const CROSSHAIR_FADE_START = CHOREOGRAPHY_TIMING.PRELUDE_HOLD.start; // 0.95
 const CROSSHAIR_FADE_END = 1.38;
 const HANDOFF_START = CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.start; // 1.45
 const HANDOFF_END = CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.end; // 2.00
-const HANDOFF_CROSSFADE_START = 1.9;
+const HANDOFF_CROSSFADE_START = CHOREOGRAPHY_TIMING.MONOGRAM_HANDOFF.crossfadeStart; // 1.90
 const OUTLINE_FADEOUT_END = 1.85;
 
 const CROSSHAIR_HALF_ARM = 20;
-
-interface BoxRect {
-  centerX: number;
-  centerY: number;
-  width: number;
-  height: number;
-}
 
 interface LineSegment {
   x1: number;
@@ -43,42 +43,33 @@ interface LineSegment {
   y2: number;
 }
 
-function clamp01(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function easeOutQuart(t: number): number {
-  const clamped = clamp01(t);
-  return 1 - Math.pow(1 - clamped, 4);
-}
-
-function easeInOutCubic(t: number): number {
-  const clamped = clamp01(t);
-  return clamped < 0.5
-    ? 4 * clamped * clamped * clamped
-    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
-}
-
-function computePreludeBox(viewportWidth: number, viewportHeight: number): BoxRect {
-  const maxHeightFromWidth = viewportWidth * 0.72 / MONOGRAM_ASPECT;
-  const height = Math.max(
-    140,
-    Math.min(viewportHeight * 0.36, 320, maxHeightFromWidth),
-  );
-  const width = height * MONOGRAM_ASPECT;
-  return {
-    centerX: viewportWidth / 2,
-    centerY: viewportHeight / 2,
-    width,
-    height,
-  };
-}
+const CrosshairMarker: FC<{
+  name: "stem" | "bowl";
+  markerRef: RefObject<SVGGElement>;
+}> = ({ name, markerRef }) => (
+  <g
+    ref={markerRef}
+    data-choreography-crosshair={name}
+    stroke="var(--color-surface-dark)"
+    strokeWidth={1.5}
+    style={{ opacity: 0 }}
+  >
+    <line
+      x1={-CROSSHAIR_HALF_ARM}
+      y1={0}
+      x2={CROSSHAIR_HALF_ARM}
+      y2={0}
+      vectorEffect="non-scaling-stroke"
+    />
+    <line
+      x1={0}
+      y1={-CROSSHAIR_HALF_ARM}
+      x2={0}
+      y2={CROSSHAIR_HALF_ARM}
+      vectorEffect="non-scaling-stroke"
+    />
+  </g>
+);
 
 function extendRayToViewport(
   ox: number,
@@ -98,7 +89,7 @@ function extendRayToViewport(
 }
 
 function buildConstructionLines(
-  box: BoxRect,
+  box: PreludeBox,
   viewportWidth: number,
   viewportHeight: number,
 ): LineSegment[] {
@@ -147,17 +138,21 @@ export const MonogramPrelude: FC = () => {
   const gradId = useId();
 
   const metricsRef = useRef(metrics);
-  metricsRef.current = metrics;
+
+  useEffect(() => {
+    metricsRef.current = metrics;
+  }, [metrics]);
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const outlineRef = useRef<SVGPathElement | null>(null);
   const stemRef = useRef<SVGPathElement | null>(null);
   const bowlRef = useRef<SVGPathElement | null>(null);
-  const fillGroupRef = useRef<SVGGElement | null>(null);
+  const gradientOverlayRef = useRef<SVGRectElement | null>(null);
   const stemCrosshairRef = useRef<SVGGElement | null>(null);
   const bowlCrosshairRef = useRef<SVGGElement | null>(null);
   const linesGroupRef = useRef<SVGGElement | null>(null);
   const lineRefs = useRef<(SVGLineElement | null)[]>([]);
+  const lineLengthsRef = useRef<number[]>([]);
 
   const isActive =
     !reducedMotion &&
@@ -175,22 +170,32 @@ export const MonogramPrelude: FC = () => {
     metrics.viewportHeight || 800,
   );
 
-  // Update construction line endpoints whenever viewport dimensions change.
+  // Update construction line endpoints and cache total lengths whenever viewport dimensions change.
   useLayoutEffect(() => {
     if (!isActive) return;
     const vpW = metrics.viewportWidth || 1;
     const vpH = metrics.viewportHeight || 1;
     const box = computePreludeBox(vpW, vpH);
     const segments = buildConstructionLines(box, vpW, vpH);
+    const lengths: number[] = [];
     for (let i = 0; i < segments.length; i += 1) {
       const el = lineRefs.current[i];
-      if (!el) continue;
+      if (!el) {
+        lengths[i] = 0;
+        continue;
+      }
       const seg = segments[i];
       el.setAttribute("x1", String(seg.x1));
       el.setAttribute("y1", String(seg.y1));
       el.setAttribute("x2", String(seg.x2));
       el.setAttribute("y2", String(seg.y2));
+      const len = el.getTotalLength();
+      lengths[i] = len;
+      if (len > 0) {
+        el.style.strokeDasharray = `${len}`;
+      }
     }
+    lineLengthsRef.current = lengths;
   }, [isActive, metrics.viewportWidth, metrics.viewportHeight]);
 
   useEffect(() => {
@@ -199,6 +204,16 @@ export const MonogramPrelude: FC = () => {
     const outlineLen = outlineRef.current?.getTotalLength() ?? 0;
     const stemLen = stemRef.current?.getTotalLength() ?? 0;
     const bowlLen = bowlRef.current?.getTotalLength() ?? 0;
+
+    if (lineLengthsRef.current.length !== lineRefs.current.length) {
+      lineLengthsRef.current = lineRefs.current.map((lineEl) => {
+        const len = lineEl?.getTotalLength() ?? 0;
+        if (lineEl && len > 0) {
+          lineEl.style.strokeDasharray = `${len}`;
+        }
+        return len;
+      });
+    }
 
     if (outlineRef.current && outlineLen > 0) {
       outlineRef.current.style.strokeDasharray = `${outlineLen}`;
@@ -276,9 +291,8 @@ export const MonogramPrelude: FC = () => {
       for (let i = 0; i < lineRefs.current.length; i += 1) {
         const lineEl = lineRefs.current[i];
         if (!lineEl) continue;
-        const len = lineEl.getTotalLength();
+        const len = lineLengthsRef.current[i] ?? 0;
         if (len > 0) {
-          lineEl.style.strokeDasharray = `${len}`;
           lineEl.style.strokeDashoffset = `${len * (1 - linesDrawT)}`;
         }
       }
@@ -309,12 +323,12 @@ export const MonogramPrelude: FC = () => {
         bowlRef.current.style.opacity = bowlT > 0.002 ? "1" : "0";
       }
 
-      // Swap fill paint subtly to gradient during handoff for seamless gradient-text parity
-      if (fillGroupRef.current && stemRef.current && bowlRef.current) {
-        const useGradient = elapsed >= HANDOFF_START;
-        const paint = useGradient ? `url(#${gradId})` : "#ffffff";
-        stemRef.current.setAttribute("stroke", paint);
-        bowlRef.current.setAttribute("stroke", paint);
+      // Crossfade white fill to vertical .gradient-text gradient smoothly during handoff
+      if (gradientOverlayRef.current) {
+        const gradT = clamp01(
+          (elapsed - HANDOFF_START) / (HANDOFF_CROSSFADE_START - HANDOFF_START),
+        );
+        gradientOverlayRef.current.style.opacity = `${gradT}`;
       }
 
       // Phase 1c (0.95-1.45s): crosshairs fade smoothly during settled hold
@@ -356,7 +370,7 @@ export const MonogramPrelude: FC = () => {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isActive, startedAt, gradId]);
+  }, [isActive, startedAt]);
 
   if (!isActive) {
     return null;
@@ -420,14 +434,21 @@ export const MonogramPrelude: FC = () => {
             <clipPath id={clipId}>
               <path d={INSTRUMENT_D_OUTLINE_PATH} clipRule="evenodd" />
             </clipPath>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient
+              id={gradId}
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2={MONOGRAM_VIEWBOX_HEIGHT}
+            >
               <stop offset="0%" stopColor="#ffffff" />
               <stop offset="50%" stopColor="rgba(255, 255, 255, 0.9)" />
               <stop offset="100%" stopColor="rgba(255, 255, 255, 0.75)" />
             </linearGradient>
           </defs>
 
-          <g ref={fillGroupRef} clipPath={`url(#${clipId})`}>
+          <g clipPath={`url(#${clipId})`}>
             <path
               ref={stemRef}
               data-choreography-fill-stroke="stem"
@@ -450,6 +471,16 @@ export const MonogramPrelude: FC = () => {
               strokeLinejoin="round"
               style={{ opacity: 0 }}
             />
+            <rect
+              ref={gradientOverlayRef}
+              data-choreography-gradient-overlay="true"
+              x={0}
+              y={0}
+              width={MONOGRAM_VIEWBOX_WIDTH}
+              height={MONOGRAM_VIEWBOX_HEIGHT}
+              fill={`url(#${gradId})`}
+              style={{ opacity: 0 }}
+            />
           </g>
 
           <path
@@ -463,51 +494,8 @@ export const MonogramPrelude: FC = () => {
             style={{ opacity: 0.9 }}
           />
 
-          <g
-            ref={stemCrosshairRef}
-            data-choreography-crosshair="stem"
-            stroke="#0c0c0c"
-            strokeWidth={1.5}
-            style={{ opacity: 0 }}
-          >
-            <line
-              x1={-CROSSHAIR_HALF_ARM}
-              y1={0}
-              x2={CROSSHAIR_HALF_ARM}
-              y2={0}
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1={0}
-              y1={-CROSSHAIR_HALF_ARM}
-              x2={0}
-              y2={CROSSHAIR_HALF_ARM}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-
-          <g
-            ref={bowlCrosshairRef}
-            data-choreography-crosshair="bowl"
-            stroke="#0c0c0c"
-            strokeWidth={1.5}
-            style={{ opacity: 0 }}
-          >
-            <line
-              x1={-CROSSHAIR_HALF_ARM}
-              y1={0}
-              x2={CROSSHAIR_HALF_ARM}
-              y2={0}
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1={0}
-              y1={-CROSSHAIR_HALF_ARM}
-              x2={0}
-              y2={CROSSHAIR_HALF_ARM}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
+          <CrosshairMarker name="stem" markerRef={stemCrosshairRef} />
+          <CrosshairMarker name="bowl" markerRef={bowlCrosshairRef} />
         </svg>
       </div>
     </>

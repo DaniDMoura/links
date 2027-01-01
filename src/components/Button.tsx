@@ -1,20 +1,20 @@
-import { type FC, useEffect, useRef, useState } from "react";
+import { type FC, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { buttonHoverTap } from "../lib/animations";
 import { useChoreography } from "../hooks/useChoreography";
+import { clamp01, easeInOutCubic, easeOutCubic } from "../lib/choreography";
 
 type Variant = "primary" | "secondary" | "ghost";
 
 interface BaseProps {
   variant?: Variant;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
-  icon?: React.ReactNode;
+  icon?: ReactNode;
   target?: string;
   rel?: string;
   revealDelay?: number;
   revealDuration?: number;
-  labelText?: string;
 }
 
 interface ButtonAsLink extends BaseProps {
@@ -31,17 +31,6 @@ type ButtonProps = (ButtonAsLink | ButtonAsButton) & {
   as?: "a" | "button";
 };
 
-function clamp01(value: number): number {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-function easeOutCubic(t: number): number {
-  const c = clamp01(t);
-  return 1 - Math.pow(1 - c, 3);
-}
-
 const variantStyles: Record<Variant, string> = {
   primary:
     "bg-white text-[var(--color-text-on-light)] hover:bg-zinc-100 border border-transparent",
@@ -52,6 +41,54 @@ const variantStyles: Record<Variant, string> = {
 
 const baseStyles =
   "inline-flex items-center justify-center gap-2 rounded-[var(--radius-button)] font-normal tracking-tight transition-colors duration-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60 px-5 py-3 min-h-[2.75rem] sm:px-6 sm:py-3";
+
+function renderButtonShell({
+  Component,
+  href,
+  target,
+  rel,
+  className,
+  style,
+  linkRef,
+  buttonRef,
+  content,
+}: {
+  Component: "a" | "button";
+  href?: string;
+  target?: string;
+  rel?: string;
+  className: string;
+  style?: React.CSSProperties;
+  linkRef?: RefObject<HTMLAnchorElement>;
+  buttonRef?: RefObject<HTMLButtonElement>;
+  content: ReactNode;
+}) {
+  const motionProps = {
+    className,
+    style,
+    ...buttonHoverTap,
+  };
+
+  if (Component === "a" && href) {
+    return (
+      <motion.a
+        ref={linkRef}
+        href={href}
+        target={target}
+        rel={rel}
+        {...motionProps}
+      >
+        {content}
+      </motion.a>
+    );
+  }
+
+  return (
+    <motion.button ref={buttonRef} type="button" {...motionProps}>
+      {content}
+    </motion.button>
+  );
+}
 
 const SecondaryChoreographedButton: FC<
   ButtonProps & { revealDelay: number; revealDuration: number }
@@ -176,39 +213,18 @@ const SecondaryChoreographedButton: FC<
     </>
   );
 
-  const motionProps = {
+  return renderButtonShell({
+    Component,
+    href,
+    target,
+    rel,
     className: classes,
     style: innerStyle,
-    ...buttonHoverTap,
-  };
-
-  if (Component === "a" && href) {
-    return (
-      <motion.a
-        ref={linkRef}
-        href={href}
-        target={target}
-        rel={rel}
-        {...motionProps}
-      >
-        {content}
-      </motion.a>
-    );
-  }
-
-  return (
-    <motion.button ref={buttonRef} type="button" {...motionProps}>
-      {content}
-    </motion.button>
-  );
+    linkRef,
+    buttonRef,
+    content,
+  });
 };
-
-function easeInOutCubic(t: number): number {
-  const c = clamp01(t);
-  return c < 0.5
-    ? 4 * c * c * c
-    : 1 - Math.pow(-2 * c + 2, 3) / 2;
-}
 
 const PrimaryChoreographedButton: FC<
   ButtonProps & { revealDelay: number; revealDuration: number }
@@ -223,7 +239,6 @@ const PrimaryChoreographedButton: FC<
   icon,
   revealDelay,
   revealDuration,
-  labelText,
 }) => {
   const { status, reducedMotion, startedAt } = useChoreography();
   const [isDone, setIsDone] = useState(false);
@@ -238,7 +253,7 @@ const PrimaryChoreographedButton: FC<
   const isSettled = reducedMotion || status === "complete" || isDone;
   const isWaitingFonts = status === "waiting-fonts";
   const resolvedLabelText =
-    labelText ?? (typeof children === "string" ? children : undefined);
+    typeof children === "string" ? children : undefined;
 
   useEffect(() => {
     if (isSettled || status !== "running" || startedAt === null) {
@@ -307,12 +322,53 @@ const PrimaryChoreographedButton: FC<
         if (fill) {
           fill.style.clipPath = `inset(0 ${fillRightPct.toFixed(3)}% 0 0)`;
         }
-        if (ghostLabel) {
-          ghostLabel.style.opacity = fillT >= 1 ? "0" : "1";
-          ghostLabel.style.clipPath = `inset(0 ${outlineRightPct.toFixed(3)}% 0 ${fillLeftPct.toFixed(3)}%)`;
-        }
-        if (darkLabel) {
-          darkLabel.style.clipPath = `inset(0 ${fillRightPct.toFixed(3)}% 0 0)`;
+
+        // Convert the curtain edge from the full border box (fill/outline) into the
+        // narrower inner label's local coordinate space so fill, dark label, and
+        // ghost label share one exact screen-pixel edge at every fillT.
+        const boxRect = (fill ?? outline)?.getBoundingClientRect();
+        const labelEl = darkLabel ?? ghostLabel;
+        if (labelEl) {
+          const labelRect = labelEl.getBoundingClientRect();
+          const labelLocalW = labelEl.offsetWidth || labelRect.width;
+          const scaleX =
+            labelLocalW > 0 && labelRect.width > 0
+              ? labelRect.width / labelLocalW
+              : 1;
+
+          if (boxRect && boxRect.width > 0 && labelRect.width > 0 && scaleX > 0) {
+            const fillEdgeScreenX = boxRect.left + boxRect.width * fillT;
+            const outlineEdgeScreenX = boxRect.left + boxRect.width * outlineT;
+
+            const darkRightPx = Math.max(
+              0,
+              Math.min(labelLocalW, (labelRect.right - fillEdgeScreenX) / scaleX),
+            );
+            const ghostLeftPx = Math.max(
+              0,
+              Math.min(labelLocalW, (fillEdgeScreenX - labelRect.left) / scaleX),
+            );
+            const ghostRightPx = Math.max(
+              0,
+              Math.min(labelLocalW, (labelRect.right - outlineEdgeScreenX) / scaleX),
+            );
+
+            if (darkLabel) {
+              darkLabel.style.clipPath = `inset(0 ${darkRightPx.toFixed(2)}px 0 0)`;
+            }
+            if (ghostLabel) {
+              ghostLabel.style.opacity = fillT >= 1 ? "0" : "1";
+              ghostLabel.style.clipPath = `inset(0 ${ghostRightPx.toFixed(2)}px 0 ${ghostLeftPx.toFixed(2)}px)`;
+            }
+          } else {
+            if (darkLabel) {
+              darkLabel.style.clipPath = `inset(0 ${fillRightPct.toFixed(3)}% 0 0)`;
+            }
+            if (ghostLabel) {
+              ghostLabel.style.opacity = fillT >= 1 ? "0" : "1";
+              ghostLabel.style.clipPath = `inset(0 ${outlineRightPct.toFixed(3)}% 0 ${fillLeftPct.toFixed(3)}%)`;
+            }
+          }
         }
       }
 
@@ -365,14 +421,14 @@ const PrimaryChoreographedButton: FC<
           <span
             ref={fillRef}
             aria-hidden="true"
-            data-cta-fill="true"
+            data-primary-cta-fill="true"
             className="absolute -inset-px bg-white pointer-events-none select-none"
             style={{ clipPath: "inset(0 100% 0 0)" }}
           />
           <span
             ref={outlineRef}
             aria-hidden="true"
-            data-cta-outline="true"
+            data-primary-cta-outline="true"
             className="absolute -inset-px border border-white/80 pointer-events-none select-none"
             style={{ opacity: 0, clipPath: "inset(0 100% 0 0)" }}
           />
@@ -381,7 +437,7 @@ const PrimaryChoreographedButton: FC<
       <span className="relative z-10 inline-flex items-center justify-center gap-2 pointer-events-none">
         <span
           ref={darkLabelRef}
-          data-cta-label="true"
+          data-primary-cta-label="true"
           className="inline-flex items-center justify-center gap-2"
           style={{ clipPath: "inset(0 100% 0 0)" }}
         >
@@ -406,31 +462,17 @@ const PrimaryChoreographedButton: FC<
     </>
   );
 
-  const motionProps = {
+  return renderButtonShell({
+    Component,
+    href,
+    target,
+    rel,
     className: classes,
     style: innerStyle,
-    ...buttonHoverTap,
-  };
-
-  if (Component === "a" && href) {
-    return (
-      <motion.a
-        ref={linkRef}
-        href={href}
-        target={target}
-        rel={rel}
-        {...motionProps}
-      >
-        {content}
-      </motion.a>
-    );
-  }
-
-  return (
-    <motion.button ref={buttonRef} type="button" {...motionProps}>
-      {content}
-    </motion.button>
-  );
+    linkRef,
+    buttonRef,
+    content,
+  });
 };
 
 export const Button: FC<ButtonProps> = (props) => {
@@ -484,27 +526,12 @@ export const Button: FC<ButtonProps> = (props) => {
     </>
   );
 
-  const motionProps = {
+  return renderButtonShell({
+    Component,
+    href,
+    target,
+    rel,
     className: classes,
-    ...buttonHoverTap,
-  };
-
-  if (Component === "a" && href) {
-    return (
-      <motion.a
-        href={href}
-        target={target}
-        rel={rel}
-        {...motionProps}
-      >
-        {content}
-      </motion.a>
-    );
-  }
-
-  return (
-    <motion.button type="button" {...motionProps}>
-      {content}
-    </motion.button>
-  );
+    content,
+  });
 };

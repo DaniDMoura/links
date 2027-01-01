@@ -89,7 +89,7 @@ export const Footer: FC = () => {
               danilomoura.me
             </WireframeReveal>
           </a>
-          <FooterSeparator delay={FOOTER_START + 0.14} />
+          <FooterSeparator delay={FOOTER_START + 0.12} />
           <a
             href="https://danilomoura.dev.br"
             className="transition-colors hover:text-white"
