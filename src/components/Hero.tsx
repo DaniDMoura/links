@@ -4,6 +4,7 @@ import { Section } from "./Section";
 import { Button } from "./Button";
 import { SocialLink } from "./SocialLink";
 import { StrokeTracedIcon, type StrokeTracedIconName } from "./StrokeTracedIcon";
+import { WireframeReveal } from "./WireframeReveal";
 import { useChoreography } from "../hooks/useChoreography";
 import { CHOREOGRAPHY_TIMING } from "../lib/choreography";
 
@@ -70,12 +71,27 @@ export const Hero: FC = () => {
             data-choreography-target="portrait"
             className="shrink-0 relative top-1 w-28 h-28 sm:w-[8.25rem] sm:h-[8.25rem]"
           >
-            <img
-              src="/picture.jpg"
-              alt="Danilo Moura"
-              className="w-full h-full object-cover rounded-none ring-[1px] ring-white/15"
-              style={{ objectPosition: "center 60%" }}
-            />
+            <WireframeReveal
+              mode="frame-curtain"
+              frameDelay={CHOREOGRAPHY_TIMING.PORTRAIT_FRAME.start}
+              frameDuration={
+                CHOREOGRAPHY_TIMING.PORTRAIT_FRAME.end -
+                CHOREOGRAPHY_TIMING.PORTRAIT_FRAME.start
+              }
+              wipeDelay={CHOREOGRAPHY_TIMING.PORTRAIT_WIPE.start}
+              wipeDuration={
+                CHOREOGRAPHY_TIMING.PORTRAIT_WIPE.end -
+                CHOREOGRAPHY_TIMING.PORTRAIT_WIPE.start
+              }
+              className="w-full h-full"
+            >
+              <img
+                src="/picture.jpg"
+                alt="Danilo Moura"
+                className="w-full h-full object-cover rounded-none ring-[1px] ring-white/15"
+                style={{ objectPosition: "center 60%" }}
+              />
+            </WireframeReveal>
           </div>
           <div>
             <h1 className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title">
@@ -93,10 +109,31 @@ export const Hero: FC = () => {
               >
                 D
               </motion.span>
-              anilo Moura
+              <WireframeReveal
+                mode="ink-wave"
+                as="span"
+                delay={CHOREOGRAPHY_TIMING.HEADING_REVEAL.start}
+                duration={
+                  CHOREOGRAPHY_TIMING.HEADING_REVEAL.end -
+                  CHOREOGRAPHY_TIMING.HEADING_REVEAL.start
+                }
+                textClassName="gradient-text"
+              >
+                anilo Moura
+              </WireframeReveal>
             </h1>
             <p className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight">
-              Software Engineer & Student
+              <WireframeReveal
+                mode="ink-wave"
+                as="span"
+                delay={CHOREOGRAPHY_TIMING.SUBTITLE_REVEAL.start}
+                duration={
+                  CHOREOGRAPHY_TIMING.SUBTITLE_REVEAL.end -
+                  CHOREOGRAPHY_TIMING.SUBTITLE_REVEAL.start
+                }
+              >
+                Software Engineer & Student
+              </WireframeReveal>
             </p>
           </div>
         </div>
