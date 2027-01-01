@@ -54,6 +54,8 @@ test("preloads /picture.jpg cleanly with zero 404 preload requests", async ({
 test("holds clean #0c0c0c surface while fonts load and starts once ready", async ({
   page,
 }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
   const { releaseFont } = await setupDeferredFontGate(page);
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -70,7 +72,7 @@ test("holds clean #0c0c0c surface while fonts load and starts once ready", async
   expect(stageOpacityWhileWaiting).toBe(0);
 
   // Confirm waiting hold persists well inside the 500ms timeout fallback
-  await page.waitForTimeout(100);
+  await page.clock.runFor(250);
   await expect(root).toHaveAttribute("data-choreography-state", "waiting-fonts");
 
   releaseFont();
@@ -83,6 +85,8 @@ test("holds clean #0c0c0c surface while fonts load and starts once ready", async
 test("falls back promptly after 500ms timeout when fonts hang", async ({
   page,
 }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
   const stalledFontUrl = "https://fonts.gstatic.com/s/test/stalled.woff2";
 
   await page.route(GOOGLE_FONTS_CSS_GLOB, (route) =>
@@ -94,25 +98,35 @@ test("falls back promptly after 500ms timeout when fonts hang", async ({
   );
 
   let fontResolved = false;
+  let releaseFont!: () => void;
+  const fontGate = new Promise<void>((resolve) => {
+    releaseFont = resolve;
+  });
+
   await page.route(stalledFontUrl, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    await fontGate;
     fontResolved = true;
     await route.fulfill({ status: 404, contentType: "font/woff2", body: "" });
   });
 
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  const root = page.locator("[data-choreography-state]");
-  await expect(root).toHaveAttribute("data-choreography-state", "waiting-fonts");
-  const waitingStartedAt = Date.now();
+    const root = page.locator("[data-choreography-state]");
+    await expect(root).toHaveAttribute("data-choreography-state", "waiting-fonts");
 
-  await expect(root).toHaveAttribute("data-choreography-state", "running", {
-    timeout: 1_200,
-  });
-  const elapsedMs = Date.now() - waitingStartedAt;
+    await page.clock.runFor(450);
+    await expect(root).toHaveAttribute("data-choreography-state", "waiting-fonts");
+    expect(fontResolved).toBe(false);
 
-  expect(fontResolved).toBe(false);
-  expect(elapsedMs).toBeLessThan(1_100);
+    await page.clock.runFor(60);
+    await expect(root).toHaveAttribute("data-choreography-state", "running", {
+      timeout: 1_500,
+    });
+    expect(fontResolved).toBe(false);
+  } finally {
+    releaseFont();
+  }
 });
 
 test("prefers-reduced-motion: reduce lands immediately in settled interactive state", async ({
