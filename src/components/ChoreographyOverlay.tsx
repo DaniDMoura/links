@@ -1,5 +1,6 @@
 import { type FC, type ReactNode } from "react";
 import { useChoreography } from "../hooks/useChoreography";
+import { DraftingGuides } from "./DraftingGuides";
 import { MonogramPrelude } from "./MonogramPrelude";
 
 interface ChoreographyOverlayProps {
@@ -32,6 +33,7 @@ export const ChoreographyOverlay: FC<ChoreographyOverlayProps> = ({
         className="block w-full h-full pointer-events-none"
         aria-hidden="true"
       >
+        <DraftingGuides />
         {children}
       </svg>
       <MonogramPrelude />
