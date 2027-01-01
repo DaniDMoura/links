@@ -1,19 +1,40 @@
-import { FC } from "react";
+import { type FC } from "react";
+import { MotionConfig } from "framer-motion";
 import { Analytics } from "@vercel/analytics/react";
 import { Hero } from "./components/Hero";
 import { Footer } from "./components/Footer";
+import { ChoreographyProvider } from "./context/ChoreographyContext";
+import { useChoreography } from "./hooks/useChoreography";
+import { StagePullback } from "./components/StagePullback";
+import { ChoreographyOverlay } from "./components/ChoreographyOverlay";
+
+const AppShell: FC = () => {
+  const { status } = useChoreography();
+
+  return (
+    <div
+      data-choreography-state={status}
+      className="h-dvh overflow-hidden bg-[var(--color-surface-dark)] text-white font-sans antialiased"
+    >
+      <main className="relative z-10 h-full flex flex-col overflow-hidden">
+        <StagePullback>
+          <Hero />
+        </StagePullback>
+        <Footer />
+      </main>
+      <ChoreographyOverlay />
+      <Analytics />
+    </div>
+  );
+};
 
 const App: FC = () => {
   return (
-    <div className="h-screen overflow-hidden bg-[var(--color-surface-dark)] text-white font-sans antialiased">
-      <main className="relative z-10 h-full flex flex-col overflow-hidden">
-        <div className="relative flex flex-1 min-h-0 flex-col scale-90 origin-center">
-          <Hero />
-        </div>
-        <Footer />
-      </main>
-      <Analytics />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <ChoreographyProvider>
+        <AppShell />
+      </ChoreographyProvider>
+    </MotionConfig>
   );
 };
 

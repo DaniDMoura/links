@@ -1,5 +1,4 @@
 import { type FC } from "react";
-import { motion } from "framer-motion";
 import { Section } from "./Section";
 import { Button } from "./Button";
 import { SocialLink } from "./SocialLink";
@@ -11,7 +10,7 @@ import {
 } from "@radix-ui/react-icons";
 import { LattesIcon } from "./LattesIcon";
 import { SocialIcon } from "./SocialIcon";
-import { staggerContainer, staggerItem } from "../lib/animations";
+import { useChoreography } from "../hooks/useChoreography";
 
 const SOCIAL_LINKS = [
   {
@@ -47,6 +46,8 @@ const SOCIAL_LINKS = [
 ] as const;
 
 export const Hero: FC = () => {
+  const { registerTarget } = useChoreography();
+
   return (
     <Section variant="dark" className="relative flex-1 min-h-0 flex flex-col">
       <div
@@ -54,58 +55,66 @@ export const Hero: FC = () => {
         style={{ background: "var(--gradient-aurora-overlay)" }}
         aria-hidden
       />
-      <motion.div
-        variants={staggerContainer}
-        initial="hidden"
-        animate="visible"
-        className="relative z-10 flex flex-col justify-center flex-1 min-h-0 px-[var(--section-padding-x)] py-6 max-w-2xl mx-auto w-full"
-      >
-        {/* Foto */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-          <motion.div variants={staggerItem} className="shrink-0 relative top-1 w-28 h-28 sm:w-[8.25rem] sm:h-[8.25rem]">
+      <div className="relative z-10 flex flex-col justify-center flex-1 min-h-0 px-[var(--section-padding-x)] py-6 max-w-2xl mx-auto w-full">
+        {/* Identity Block */}
+        <div
+          ref={registerTarget("identity-block")}
+          data-choreography-target="identity-block"
+          className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4"
+        >
+          <div
+            ref={registerTarget("portrait")}
+            data-choreography-target="portrait"
+            className="shrink-0 relative top-1 w-28 h-28 sm:w-[8.25rem] sm:h-[8.25rem]"
+          >
             <img
               src="/picture.jpg"
               alt="Danilo Moura"
               className="w-full h-full object-cover rounded-none ring-[1px] ring-white/15"
               style={{ objectPosition: "center 60%" }}
             />
-          </motion.div>
-        <div>
-          <motion.h1
-            variants={staggerItem}
-            className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title"
+          </div>
+          <div>
+            <h1 className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title">
+              <span
+                ref={registerTarget("monogram-d")}
+                data-choreography-target="monogram-d"
+              >
+                D
+              </span>
+              anilo Moura
+            </h1>
+            <p className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight">
+              Software Engineer & Student
+            </p>
+          </div>
+        </div>
+        <div
+          ref={registerTarget("social-stack")}
+          data-choreography-target="social-stack"
+          className="mt-5 flex flex-col gap-2"
+        >
+          {SOCIAL_LINKS.map(({ href, label, icon }) => (
+            <div key={label} className="w-full">
+              <SocialLink href={href} label={label} icon={icon} className="w-full" />
+            </div>
+          ))}
+        </div>
+        <div
+          ref={registerTarget("primary-cta")}
+          data-choreography-target="primary-cta"
+          className="mt-5"
+        >
+          <Button
+            as="a"
+            href="mailto:me@danilomoura.dev.br"
+            variant="primary"
+            className="h-10 px-5 text-xs"
           >
-            Danilo Moura
-          </motion.h1>
-          <motion.p
-            variants={staggerItem}
-            className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight"
-          >
-            Software Engineer & Student
-          </motion.p>
+            Get in touch
+          </Button>
         </div>
       </div>
-      <motion.div
-        variants={staggerContainer}
-        className="mt-5 flex flex-col gap-2"
-      >
-        {SOCIAL_LINKS.map(({ href, label, icon }) => (
-          <motion.div key={label} variants={staggerItem} className="w-full">
-            <SocialLink href={href} label={label} icon={icon} className="w-full" />
-          </motion.div>
-        ))}
-      </motion.div>
-      <motion.div variants={staggerItem} className="mt-5">
-        <Button
-          as="a"
-          href="mailto:me@danilomoura.dev.br"
-          variant="primary"
-          className="h-10 px-5 text-xs"
-        >
-Get in touch
-        </Button>
-      </motion.div>
-    </motion.div>
-  </Section>
+    </Section>
   );
 };
