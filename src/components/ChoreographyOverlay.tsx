@@ -1,5 +1,6 @@
 import { type FC, type ReactNode } from "react";
 import { useChoreography } from "../hooks/useChoreography";
+import { MonogramPrelude } from "./MonogramPrelude";
 
 interface ChoreographyOverlayProps {
   children?: ReactNode;
@@ -33,6 +34,7 @@ export const ChoreographyOverlay: FC<ChoreographyOverlayProps> = ({
       >
         {children}
       </svg>
+      <MonogramPrelude />
     </div>
   );
 };

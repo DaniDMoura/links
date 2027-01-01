@@ -1,4 +1,5 @@
 import { type FC } from "react";
+import { motion } from "framer-motion";
 import { Section } from "./Section";
 import { Button } from "./Button";
 import { SocialLink } from "./SocialLink";
@@ -46,7 +47,9 @@ const SOCIAL_LINKS = [
 ] as const;
 
 export const Hero: FC = () => {
-  const { registerTarget } = useChoreography();
+  const { registerTarget, status, reducedMotion } = useChoreography();
+  const isWaitingFonts = status === "waiting-fonts";
+  const isSettled = reducedMotion || status === "complete";
 
   return (
     <Section variant="dark" className="relative flex-1 min-h-0 flex flex-col">
@@ -76,12 +79,20 @@ export const Hero: FC = () => {
           </div>
           <div>
             <h1 className="font-serif text-[2.125rem] sm:text-[2.375rem] md:text-[3rem] font-normal tracking-normal gradient-text hero-title">
-              <span
+              <motion.span
                 ref={registerTarget("monogram-d")}
                 data-choreography-target="monogram-d"
+                className="gradient-text"
+                initial={{ opacity: reducedMotion ? 1 : 0 }}
+                animate={{ opacity: isWaitingFonts ? 0 : 1 }}
+                transition={
+                  isSettled || isWaitingFonts
+                    ? { duration: 0 }
+                    : { delay: 1.9, duration: 0.1, ease: "easeOut" }
+                }
               >
                 D
-              </span>
+              </motion.span>
               anilo Moura
             </h1>
             <p className="mt-0.5 text-[var(--color-text-secondary)] text-xs sm:text-[0.8125rem] font-normal tracking-tight">
