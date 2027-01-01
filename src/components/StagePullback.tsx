@@ -40,8 +40,14 @@ export const StagePullback: FC<StagePullbackProps> = ({ children }) => {
   useEffect(() => {
     if (!isPullingBack) {
       reportStageTransform({ scale: targetScale, y: targetY });
+      const rafId = window.requestAnimationFrame(() => {
+        measureNow();
+      });
+      return () => {
+        window.cancelAnimationFrame(rafId);
+      };
     }
-  }, [isPullingBack, targetScale, targetY, reportStageTransform]);
+  }, [isPullingBack, targetScale, targetY, reportStageTransform, measureNow]);
 
   const transition = isPullingBack
     ? {
