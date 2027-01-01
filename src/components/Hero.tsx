@@ -2,48 +2,48 @@ import { type FC } from "react";
 import { Section } from "./Section";
 import { Button } from "./Button";
 import { SocialLink } from "./SocialLink";
-import {
-  EnvelopeClosedIcon,
-  GitHubLogoIcon,
-  InstagramLogoIcon,
-  LinkedInLogoIcon,
-} from "@radix-ui/react-icons";
-import { LattesIcon } from "./LattesIcon";
-import { SocialIcon } from "./SocialIcon";
+import { StrokeTracedIcon, type StrokeTracedIconName } from "./StrokeTracedIcon";
 import { useChoreography } from "../hooks/useChoreography";
+import { CHOREOGRAPHY_TIMING } from "../lib/choreography";
 
-const SOCIAL_LINKS = [
+const SOCIAL_LINKS: ReadonlyArray<{
+  href: string;
+  label: string;
+  iconName: StrokeTracedIconName;
+  iconSize?: number;
+}> = [
   {
     href: "https://www.linkedin.com/in/danilosantos-moura/",
     label: "LinkedIn",
-    icon: <LinkedInLogoIcon width={18} height={18} className="text-current icon-appearance" />,
+    iconName: "linkedin",
   },
   {
     href: "https://x.com/danilosmoura_",
     label: "X (Twitter)",
-    icon: <SocialIcon name="x" size={15.25} />,
+    iconName: "x",
+    iconSize: 15.25,
   },
   {
     href: "https://github.com/DaniDMoura",
     label: "GitHub",
-    icon: <GitHubLogoIcon width={18} height={18} className="text-current icon-appearance" />,
+    iconName: "github",
   },
   {
     href: "mailto:me@danilomoura.dev.br",
     label: "Email",
-    icon: <EnvelopeClosedIcon width={18} height={18} className="text-current icon-appearance" />,
+    iconName: "email",
   },
   {
     href: "https://lattes.cnpq.br/7340361294745560",
     label: "Lattes",
-    icon: <LattesIcon width={18} height={18} className="text-current icon-appearance" />,
+    iconName: "lattes",
   },
   {
     href: "https://www.instagram.com/danilosmoura_",
     label: "Instagram",
-    icon: <InstagramLogoIcon width={18} height={18} className="text-current icon-appearance" />,
+    iconName: "instagram",
   },
-] as const;
+];
 
 export const Hero: FC = () => {
   const { registerTarget } = useChoreography();
@@ -94,9 +94,24 @@ export const Hero: FC = () => {
           data-choreography-target="social-stack"
           className="mt-5 flex flex-col gap-2"
         >
-          {SOCIAL_LINKS.map(({ href, label, icon }) => (
+          {SOCIAL_LINKS.map(({ href, label, iconName, iconSize }, index) => (
             <div key={label} className="w-full">
-              <SocialLink href={href} label={label} icon={icon} className="w-full" />
+              <SocialLink
+                href={href}
+                label={label}
+                icon={
+                  <StrokeTracedIcon
+                    name={iconName}
+                    size={iconSize}
+                    delay={
+                      CHOREOGRAPHY_TIMING.SOCIAL_LINKS.start +
+                      index * CHOREOGRAPHY_TIMING.SOCIAL_LINKS.step
+                    }
+                    duration={CHOREOGRAPHY_TIMING.SOCIAL_LINKS.itemDuration}
+                  />
+                }
+                className="w-full"
+              />
             </div>
           ))}
         </div>
