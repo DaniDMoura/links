@@ -142,26 +142,32 @@ export const Hero: FC = () => {
           data-choreography-target="social-stack"
           className="mt-5 flex flex-col gap-2"
         >
-          {SOCIAL_LINKS.map(({ href, label, iconName, iconSize }, index) => (
-            <div key={label} className="w-full">
-              <SocialLink
-                href={href}
-                label={label}
-                icon={
-                  <StrokeTracedIcon
-                    name={iconName}
-                    size={iconSize}
-                    delay={
-                      CHOREOGRAPHY_TIMING.SOCIAL_LINKS.start +
-                      index * CHOREOGRAPHY_TIMING.SOCIAL_LINKS.step
-                    }
-                    duration={CHOREOGRAPHY_TIMING.SOCIAL_LINKS.itemDuration}
-                  />
-                }
-                className="w-full"
-              />
-            </div>
-          ))}
+          {SOCIAL_LINKS.map(({ href, label, iconName, iconSize }, index) => {
+            const delay =
+              CHOREOGRAPHY_TIMING.SOCIAL_LINKS.start +
+              index * CHOREOGRAPHY_TIMING.SOCIAL_LINKS.step;
+            const duration = CHOREOGRAPHY_TIMING.SOCIAL_LINKS.itemDuration;
+
+            return (
+              <div key={label} className="w-full">
+                <SocialLink
+                  href={href}
+                  label={label}
+                  revealDelay={delay}
+                  revealDuration={duration}
+                  icon={
+                    <StrokeTracedIcon
+                      name={iconName}
+                      size={iconSize}
+                      delay={delay}
+                      duration={duration}
+                    />
+                  }
+                  className="w-full"
+                />
+              </div>
+            );
+          })}
         </div>
         <div
           ref={registerTarget("primary-cta")}
@@ -173,6 +179,11 @@ export const Hero: FC = () => {
             href="mailto:me@danilomoura.dev.br"
             variant="primary"
             className="h-10 px-5 text-xs"
+            revealDelay={CHOREOGRAPHY_TIMING.PRIMARY_CTA.start}
+            revealDuration={
+              CHOREOGRAPHY_TIMING.PRIMARY_CTA.end -
+              CHOREOGRAPHY_TIMING.PRIMARY_CTA.start
+            }
           >
             Get in touch
           </Button>
